@@ -44,6 +44,10 @@ Raw transactions ─► Clean ─► Trim outliers ─► RFM table ─► log +
 
 ![Choosing k](figures/k-selection.png)
 
+## Report
+
+A four-page write-up of the results and recommendations: [reports/rfm-customer-segmentation.pdf](reports/rfm-customer-segmentation.pdf).
+
 ## Run it
 
 ```bash
