@@ -1,30 +1,93 @@
-# RFM-Customer-Segmentation-Model
-This repository contains an in-depth customer segmentation analysis of an online retail platform. The analysis uses the Recency, Frequency, Monetary Value (RFM) model and K-Means clustering to identify distinct customer segments. Insights from these segments can be used to inform targeted marketing strategies.
+# RFM Customer Segmentation with K-Means
 
-# Description
-This project segments customers into different groups based on their shopping patterns. By understanding these patterns, businesses can better cater to their customers' needs and improve their strategies accordingly. The RFM model, a popular method for customer segmentation, is used to identify these groups. The K-Means clustering algorithm is then used to form these groups, providing invaluable insights for targeted marketing and customer relationship strategies.
+[![CI](https://github.com/King3000-data/RFM-Customer-Segmentation-Model/actions/workflows/ci.yml/badge.svg)](https://github.com/King3000-data/RFM-Customer-Segmentation-Model/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.11%20%7C%203.13-blue)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-K--Means-orange)
 
-The RFM model and K-Means clustering are applied to an online retail dataset to identify three distinct customer segments. These insights provide a powerful tool for understanding customer behavior and informing strategic decisions in marketing and customer relationship management.
+**Which customers should a business reward, keep, or win back?** This project answers that for a UK online retailer: it turns 540,000 raw transactions into Recency, Frequency and Monetary (RFM) features, clusters 4,146 customers with K-Means, and names each segment with a recommended action.
 
-# Files
-data_cleaning_and_parsing.py: Script for initial data cleaning and parsing.
-outlier_detection_and_visualization.py: Script for outlier detection and visualization.
-outlier_removal.py: Script for outlier removal.
-EDA_Bar_Charts.py and EDA_Bar_Charts_Top_4_Countries.py: Scripts for preliminary exploratory data analysis.
-rfm_creation.py: Script for creating the RFM table.
-data_scaling.py: Script for scaling the RFM data.
-cluster_analysis.py: Script for determining the optimal number of clusters.
-model_implementation.py: Script for implementing the K-Means clustering algorithm.
+![Who drives revenue](figures/segment-share.png)
 
-# Installation
-The use of Python is all you need. I used version 3.11. Ensure dependencies are installed using pip install through CMD. It is recommend you make the package installations global should you have multiple python versions installed.
-For example:
-Seaborn
-MatPlotLib
-Numpy
+## Key findings
 
-You may view what to install through each script where it imports the necessary packages.
+| Segment | Customers | Avg. days since last order | Avg. orders | Avg. spend | Share of revenue | Action |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **Champions** | 782 (19%) | 15 | 11.4 | £2,595 | **58%** | Reward: VIP perks, early access, referral asks |
+| **Loyal** | 1,641 (40%) | 48 | 3.1 | £695 | 33% | Retain: loyalty points, bundles, thank-yous |
+| **At risk / lapsed** | 1,723 (42%) | 170 | 1.3 | £195 | 10% | Win back with one strong offer, then suppress |
 
-# Usage
-Run each script sequentially as they will not run correctly, nor give the desired data results if done out of operating order.
-There are additional scripts which may run at any point but are not necessary for the pipeline. They are more for convenience of data viewing and preparation.
+- **One customer in five produces well over half of revenue.** Protecting Champions matters more than any acquisition campaign.
+- **42% of customers have effectively stopped buying.** They averaged one order and haven't returned in almost six months.
+- The Loyal middle is the growth lever. Moving a fraction of them to Champion-level frequency has the largest upside.
+
+<p align="center">
+  <img src="figures/segment-profiles.png" alt="Segment profiles" width="100%">
+</p>
+
+<p align="center">
+  <img src="figures/customer-map.png" alt="Customers by recency and spend" width="70%">
+</p>
+
+## How it works
+
+```
+Raw transactions ─► Clean ─► Trim outliers ─► RFM table ─► log + standardize ─► choose k ─► K-Means ─► named segments
+   541,909 rows     392,692    319,806 rows     4,146 customers                    silhouette              + charts
+```
+
+1. **Clean** (`data.py`): drop lines with no customer ID, exact duplicates, cancelled invoices (`C…`) and non-positive quantities or prices.
+2. **Trim outliers**: Tukey fences (1.5 × IQR) on quantity, unit price and line total, so bulk wholesale orders don't dominate the clusters.
+3. **Build RFM** (`rfm.py`): *Recency* = days since last order, *Frequency* = number of distinct invoices, *Monetary* = total spend.
+4. **Scale**: all three features are heavily right-skewed, so they're log-transformed and then standardized.
+5. **Choose k**: the elbow (inertia) and the silhouette score are computed for k = 3…8, and the best silhouette wins. k = 2 is excluded because it only separates "active" from "lapsed", which is too coarse to act on.
+6. **Cluster and name**: K-Means with a fixed seed. Each cluster is ranked on mean R, F and M and given a business name and action.
+
+![Choosing k](figures/k-selection.png)
+
+## Report
+
+A four-page write-up of the results and recommendations: [reports/rfm-customer-segmentation.pdf](reports/rfm-customer-segmentation.pdf).
+
+## Run it
+
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+PYTHONPATH=src python -m rfm_segmentation.pipeline
+```
+
+The dataset is downloaded from the [UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/352/online+retail) on first run. Use `--data path/to/Online\ Retail.xlsx` to point at a local copy, and `--k 4` to force a cluster count.
+
+Outputs:
+- `output/customer_segments.csv`: one row per customer with R, F, M, cluster and segment
+- `output/segment_profile.csv`: the table above
+- `figures/*.png`: every chart in this README
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests build a synthetic dataset with three known customer groups and check that cleaning removes cancellations, duplicates and anonymous lines, that Frequency counts orders rather than line items, and that the pipeline recovers the three groups and labels them correctly. CI runs them on Python 3.11 and 3.13.
+
+## Project structure
+
+```
+src/rfm_segmentation/
+  data.py       download, load, clean, outlier trimming
+  rfm.py        RFM table, scaling, k selection, clustering, segment naming
+  plots.py      README figures
+  pipeline.py   end-to-end CLI
+tests/          pytest suite (synthetic data)
+figures/        generated charts
+```
+
+## Data
+
+Daqing Chen, *Online Retail* (2015), UCI Machine Learning Repository, [doi:10.24432/C5BW33](https://doi.org/10.24432/C5BW33). Licensed CC BY 4.0. These are transactions from a UK-based online gift retailer, December 2010 to December 2011.
+
+## Author
+
+**Jared King**: [portfolio](https://portfolio-jk-xi.vercel.app) · [LinkedIn](https://www.linkedin.com/in/jarednking/)
