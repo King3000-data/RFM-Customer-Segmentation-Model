@@ -34,28 +34,32 @@ def load_raw(path: Path) -> pd.DataFrame:
     return pd.read_excel(path, parse_dates=["InvoiceDate"])
 
 
+# Stock codes that are fees, postage, manual adjustments or discounts rather than products.
+NON_PRODUCT_CODES = {"POST", "DOT", "C2", "M", "D", "CRUK", "BANK CHARGES", "PADS", "AMAZONFEE", "B", "S"}
+
+
 def clean(df: pd.DataFrame) -> pd.DataFrame:
-    """Return completed sales only, one row per invoice line, with a TotalCost column.
+    """Return attributable product lines, one row per invoice line, with TotalCost and IsReturn columns.
 
     - drops lines with no CustomerID (cannot be attributed to a customer)
     - drops exact duplicate lines
-    - drops cancellations (InvoiceNo starting with "C") and non-positive quantities or prices
+    - drops non-product lines (postage, fees, manual adjustments, discounts)
+    - drops lines with a non-positive unit price
+    - keeps cancellations (InvoiceNo starting with "C", negative quantity) flagged as IsReturn,
+      so spend can be measured net of returns
     """
     out = df.dropna(subset=["CustomerID"]).drop_duplicates().copy()
     out["InvoiceNo"] = out["InvoiceNo"].astype(str)
-    out = out[~out["InvoiceNo"].str.startswith("C")]
-    out = out[(out["Quantity"] > 0) & (out["UnitPrice"] > 0)]
+    out["StockCode"] = out["StockCode"].astype(str).str.strip().str.upper()
+    out = out[~out["StockCode"].isin(NON_PRODUCT_CODES)]
+    out = out[(out["UnitPrice"] > 0) & (out["Quantity"] != 0)]
+    out["IsReturn"] = out["InvoiceNo"].str.startswith("C") | (out["Quantity"] < 0)
     out["CustomerID"] = out["CustomerID"].astype(int)
     out["InvoiceDate"] = pd.to_datetime(out["InvoiceDate"])
     out["TotalCost"] = out["Quantity"] * out["UnitPrice"]
     return out.reset_index(drop=True)
 
 
-def remove_outliers(df: pd.DataFrame, columns=("Quantity", "UnitPrice", "TotalCost"), k: float = 1.5) -> pd.DataFrame:
-    """Drop rows outside the Tukey fences (Q1 - k*IQR, Q3 + k*IQR) for each column in turn."""
-    out = df
-    for col in columns:
-        q1, q3 = out[col].quantile([0.25, 0.75])
-        iqr = q3 - q1
-        out = out[out[col].between(q1 - k * iqr, q3 + k * iqr)]
-    return out.reset_index(drop=True)
+def purchases(lines: pd.DataFrame) -> pd.DataFrame:
+    """Completed purchase lines only (no returns)."""
+    return lines[~lines["IsReturn"]]

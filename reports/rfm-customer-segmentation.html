@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Customer Segmentation with RFM and K-Means</title>
+<!-- Source of reports/rfm-customer-segmentation.pdf. Print to PDF (A4) from a browser, or run
+     `node reports/build_pdf.mjs`. Numbers come from `python -m rfm_segmentation.pipeline`. -->
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  :root { --text: #191919; --muted: #5f5f5f; --line: #e3e3e3; --accent: #257de0; --soft: #f3f8fe; }
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--text); font-size: 10.5pt; line-height: 1.45; margin: 0; }
+  h1 { font-size: 22pt; line-height: 1.15; margin: 0 0 4pt; letter-spacing: -0.01em; }
+  h2 { font-size: 13.5pt; margin: 18pt 0 6pt; }
+  h3 { font-size: 11pt; margin: 12pt 0 4pt; }
+  p { margin: 0 0 7pt; }
+  .byline { color: var(--muted); font-size: 9.5pt; margin-bottom: 14pt; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10pt; margin: 12pt 0 4pt; }
+  .kpi { background: var(--soft); border-radius: 6pt; padding: 10pt 12pt; }
+  .kpi b { display: block; font-size: 22pt; color: var(--accent); line-height: 1.1; }
+  .kpi span { font-size: 9pt; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0 8pt; font-size: 9.5pt; }
+  th, td { padding: 5pt 6pt; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.03em; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  td:first-child { white-space: nowrap; }
+  .swatch { display: inline-block; width: 8pt; height: 8pt; border-radius: 2pt; margin-right: 5pt; vertical-align: 0; }
+  img { width: 100%; display: block; margin: 6pt 0 2pt; }
+  .caption { font-size: 8.5pt; color: var(--muted); margin-bottom: 8pt; }
+  .page { break-after: page; }
+  .note { font-size: 8.5pt; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6pt; margin-top: 14pt; }
+  ol { padding-left: 16pt; margin: 0 0 8pt; }
+  li { margin-bottom: 4pt; }
+</style>
+</head>
+<body>
+
+<section class="page">
+  <h1>Customer Segmentation with RFM and K-Means</h1>
+  <div class="byline">Jared King · UCI Online Retail dataset (UK online gift retailer, Dec 2010 – Dec 2011) · Updated December 2026</div>
+
+  <h2>Summary</h2>
+  <p>A UK online retailer wants to know which customers to reward, which to re-engage, and which to stop spending on. I turned 541,909 raw transactions into Recency, Frequency and Monetary (RFM) features for 4,320 customers, clustered them with K-Means, and named each cluster by its behaviour. I then tested the segments on 90 days of data the model never saw.</p>
+
+  <div class="kpis">
+    <div class="kpi"><b>64%</b><span>of net revenue comes from the 16% of customers who are Champions</span></div>
+    <div class="kpi"><b>93%</b><span>of Champions ordered again in the next 90 days, vs 38% of Lapsed customers</span></div>
+    <div class="kpi"><b>£2.0M</b><span>of the year's revenue came from "Needs attention" customers, who are going quiet</span></div>
+  </div>
+
+  <h2>Results</h2>
+  <table>
+    <tr><th>Segment</th><th class="n">Customers</th><th class="n">Days since last order</th><th class="n">Orders</th><th class="n">Net spend</th><th class="n">Share of revenue</th></tr>
+    <tr><td><span class="swatch" style="background:#257de0"></span>Champions</td><td class="n">685 (16%)</td><td class="n">8</td><td class="n">10</td><td class="n">£3,623</td><td class="n"><b>64%</b></td></tr>
+    <tr><td><span class="swatch" style="background:#f47230"></span>Needs attention</td><td class="n">1,192 (28%)</td><td class="n">52</td><td class="n">4</td><td class="n">£1,313</td><td class="n">24%</td></tr>
+    <tr><td><span class="swatch" style="background:#00b894"></span>New / promising</td><td class="n">803 (19%)</td><td class="n">16</td><td class="n">2</td><td class="n">£461</td><td class="n">5%</td></tr>
+    <tr><td><span class="swatch" style="background:#a3a3a3"></span>Lapsed</td><td class="n">1,640 (38%)</td><td class="n">173</td><td class="n">1</td><td class="n">£289</td><td class="n">7%</td></tr>
+  </table>
+  <div class="caption">Medians per segment. Revenue is net of returns. Shares of revenue add to 100% before rounding.</div>
+  <p>The segments separate cleanly on what matters. Champions bought most recently, most often and spent the most. "Needs attention" customers have a real purchase history (about four orders) but their last order was almost two months ago. "New / promising" customers bought recently but only once or twice. Lapsed customers mostly ordered once, about six months ago.</p>
+
+  <img src="../figures/segment-share.png" alt="Share of customers and share of revenue by segment">
+</section>
+
+<section class="page">
+  <h2>What to do with each segment</h2>
+  <table>
+    <tr><th style="width:24%">Segment</th><th>Recommended action</th></tr>
+    <tr><td>Champions</td><td><b>Reward and protect.</b> VIP perks, early access to new lines, referral requests. Losing a few of these customers costs more than any acquisition campaign gains.</td></tr>
+    <tr><td>Needs attention</td><td><b>Re-engage now.</b> Personal outreach and a targeted offer based on what they bought before. This is the highest-value group that is drifting, and the cheapest point to win them back is before they lapse.</td></tr>
+    <tr><td>New / promising</td><td><b>Convert.</b> A second-order incentive and a short onboarding sequence. The goal is to move them to the repeat behaviour that defines Champions.</td></tr>
+    <tr><td>Lapsed</td><td><b>Win back once, then suppress.</b> One low-cost, time-limited offer. Remove non-responders from paid campaigns to cut marketing cost.</td></tr>
+  </table>
+
+  <h2>Each customer, by recency and spend</h2>
+  <img src="../figures/customer-map.png" alt="Scatter of customers by days since last order and net spend" style="width:86%; margin:auto">
+  <div class="caption">Dot size shows the number of orders. Spend is on a log scale.</div>
+
+  <img src="../figures/segment-profiles.png" alt="Median recency, orders and spend per segment">
+</section>
+
+<section class="page">
+  <h2>Validation: do the segments predict what customers do next?</h2>
+  <p>Clusters always look tidy on the data they were built from, so I ran an out-of-time test. I hid the last 90 days, segmented customers using only orders before 11 September 2011 (same method, same k), and then measured what each segment did in the hidden 90 days.</p>
+  <img src="../figures/holdout-validation.png" alt="Repeat purchase rate in the next 90 days by segment">
+  <table>
+    <tr><th style="width:26%">Segment at cutoff</th><th class="n">Customers</th><th class="n">Ordered again</th><th class="n">Avg. spend, next 90 days</th><th class="n">Share of next-90-day revenue</th></tr>
+    <tr><td>Champions</td><td class="n">477</td><td class="n"><b>93%</b></td><td class="n">£3,163</td><td class="n"><b>59%</b></td></tr>
+    <tr><td>Needs attention</td><td class="n">984</td><td class="n">67%</td><td class="n">£579</td><td class="n">22%</td></tr>
+    <tr><td>New / promising</td><td class="n">466</td><td class="n">58%</td><td class="n">£453</td><td class="n">8%</td></tr>
+    <tr><td>Lapsed</td><td class="n">1,432</td><td class="n">38%</td><td class="n">£186</td><td class="n">10%</td></tr>
+  </table>
+  <p>The order holds on unseen data. Champions were 2.5 times as likely as Lapsed customers to buy again and spent 17 times as much. The 14% of customers who were Champions produced 59% of the next quarter's revenue.</p>
+  <h3>Stability</h3>
+  <p>I refit K-Means on 30 bootstrap resamples of the customers and compared each result with the full-data clusters. The median adjusted Rand index is 0.90 (5th percentile 0.76), so the segments don't depend on one random start or one particular sample.</p>
+</section>
+
+<section>
+  <h2>Method</h2>
+  <ol>
+    <li><b>Clean:</b> removed lines with no customer ID, exact duplicates, non-positive prices and non-product lines such as postage, bank charges, manual adjustments and discounts (541,909 → 399,656 lines, including 8,506 return lines).</li>
+    <li><b>RFM:</b> Recency = days since last order; Frequency = number of distinct orders; Monetary = total spend net of returns (£8.27M in all). 42 customers whose returns cancel out their purchases are left out, leaving 4,320.</li>
+    <li><b>Scale:</b> log-transform (all three are heavily right-skewed), then standardize. The log keeps very large customers from dominating, so no transactions are discarded.</li>
+    <li><b>Choose k:</b> elbow, silhouette and Davies-Bouldin for k = 2–8. k = 2 scores highest but only splits active from lapsed customers. k = 3 and 4 tie on silhouette (0.339); k = 4 has the lower Davies-Bouldin index (1.01 vs 1.04).</li>
+    <li><b>Cluster and name:</b> K-Means (10 initializations, fixed seed). Each cluster is named by where its center sits: more or less recent than average, and above or below average on orders and spend.</li>
+    <li><b>Validate:</b> 90-day out-of-time test and bootstrap stability, above.</li>
+  </ol>
+  <img src="../figures/k-selection.png" alt="Elbow, silhouette and Davies-Bouldin by k">
+  <h3>Limits</h3>
+  <p>The data covers one year, so a customer whose history began before December 2010 can look "new". Silhouette scores near 0.34 mean the segments are useful bands on a continuum rather than sharply separated groups, which is normal for customer data.</p>
+
+  <div class="note">
+    Code, tests and every chart: github.com/King3000-data/RFM-Customer-Segmentation-Model. Data: Daqing Chen, <i>Online Retail</i> (2015), UCI Machine Learning Repository, doi:10.24432/C5BW33, CC BY 4.0.<br><br>
+    <b>Changes from the previous version.</b> Earlier versions removed "outlier" invoice lines with Tukey fences before building RFM. That discarded 61% of revenue and 192 customers, including two of the 20 biggest, so revenue shares were measured on a fraction of the business. This version keeps every product line, nets out returns instead of ignoring them, picks k with two criteria, and adds the out-of-time and stability checks. The 2023 version also counted invoice lines as orders and mislabeled the high- and low-spending clusters.
+  </div>
+</section>
+
+</body>
+</html>

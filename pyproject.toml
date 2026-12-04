@@ -1,6 +1,6 @@
 [project]
 name = "rfm-segmentation"
-version = "2.0.0"
+version = "2.1.0"
 description = "Customer segmentation with RFM features and K-Means clustering"
 requires-python = ">=3.10"
 
