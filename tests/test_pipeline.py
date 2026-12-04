@@ -145,3 +145,40 @@ def test_holdout_validation_ranks_segments(sales):
 def test_stability_is_high_for_clear_groups(sales):
     scaled = rfm.scale(rfm.build_rfm(data.clean(sales)))
     assert np.median(rfm.stability(scaled, 3, n_boot=5)) > 0.9
+
+
+def test_export_reproduces_cluster_assignments(sales, tmp_path):
+    from rfm_segmentation import export
+
+    lines = data.clean(sales)
+    table = rfm.build_rfm(lines)
+    scaled = rfm.scale(table)
+    search = rfm.choose_k(scaled, k_range=range(2, 5))
+    model = rfm.fit(scaled, 3)
+    table["Cluster"] = model.labels_
+    table["Segment"] = rfm.name_segments(table, scaled)
+    prof = rfm.profile(table)
+    hold = rfm.holdout_validation(lines, k=3, holdout_days=30)
+    payload = export.build(
+        summary={"customers": len(table)},
+        table=table,
+        scaled=scaled,
+        centers_scaled=model.cluster_centers_,
+        search=search,
+        prof=prof,
+        holdout=hold,
+        ari=np.array([1.0, 0.9]),
+        monthly=lines.set_index("InvoiceDate")["TotalCost"].resample("MS").sum(),
+    )
+    export.write(payload, tmp_path / "rfm.json")
+    # A visitor's browser classifies a customer with only the exported scaler and centers;
+    # that must agree with K-Means for every customer.
+    mean, std = np.array(payload["scaler"]["mean"]), np.array(payload["scaler"]["std"])
+    centers = np.array([c["scaled"] for c in payload["centers"]])
+    names = [c["segment"] for c in payload["centers"]]
+    order = [s["name"] for s in payload["segments"]]
+    rows = np.array(payload["customers"]["rows"], dtype=float)
+    x = (np.log1p(rows[:, :3]) - mean) / std
+    nearest = ((x[:, None, :] - centers[None]) ** 2).sum(-1).argmin(1)
+    assert [names[i] for i in nearest] == [order[int(i)] for i in rows[:, 3]]
+    assert sum(s["shareCustomers"] for s in payload["segments"]) == pytest.approx(1, abs=1e-3)

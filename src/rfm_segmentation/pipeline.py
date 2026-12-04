@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import data, plots
+from . import data, export, plots
 from . import rfm as rfm_mod
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,6 +23,7 @@ def run(
     fig_dir: Path = ROOT / "figures",
     k: int | None = None,
     seed: int = 42,
+    export_json: Path | None = None,
 ) -> dict:
     raw_path = raw_path or data.download(ROOT / "data")
     raw = data.load_raw(raw_path)
@@ -33,7 +34,8 @@ def run(
     scaled = rfm_mod.scale(table)
     search = rfm_mod.choose_k(scaled, seed=seed)
     chosen_k = k or search.best_k
-    table["Cluster"] = rfm_mod.cluster(scaled, chosen_k, seed=seed)
+    model = rfm_mod.fit(scaled, chosen_k, seed=seed)
+    table["Cluster"] = model.labels_
     table["Segment"] = rfm_mod.name_segments(table, scaled)
     prof = rfm_mod.profile(table)
     ari = rfm_mod.stability(scaled, chosen_k, seed=seed)
@@ -76,6 +78,24 @@ def run(
         "holdout_cutoff": str(holdout.attrs["cutoff"].date()),
         "holdout_overall_repeat_rate": round(float(holdout.attrs["overall_repeat_rate"]), 3),
     }
+    if export_json:
+        m = lines.set_index("InvoiceDate")["TotalCost"].resample("MS").sum()
+        if lines["InvoiceDate"].max().day < 28:
+            m = m.iloc[:-1]  # partial final month
+        payload = export.build(
+            summary=summary,
+            table=table,
+            scaled=scaled,
+            centers_scaled=model.cluster_centers_,
+            search=search,
+            prof=prof,
+            holdout=holdout,
+            ari=ari,
+            monthly=m,
+        )
+        export.write(payload, export_json)
+        print(f"Wrote {export_json}")
+
     print("\nPipeline summary")
     for key, val in summary.items():
         print(f"  {key}: {val}")
@@ -92,8 +112,11 @@ def main() -> None:
     p.add_argument("--data", type=Path, help="Path to 'Online Retail.xlsx' (downloaded from UCI if omitted)")
     p.add_argument("--k", type=int, help="Force a number of clusters (default: best silhouette score)")
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument(
+        "--export-json", type=Path, help="Also write every result the portfolio page shows to this JSON file"
+    )
     args = p.parse_args()
-    run(args.data, k=args.k, seed=args.seed)
+    run(args.data, k=args.k, seed=args.seed, export_json=args.export_json)
 
 
 if __name__ == "__main__":

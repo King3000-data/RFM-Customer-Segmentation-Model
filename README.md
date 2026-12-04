@@ -87,6 +87,7 @@ Outputs:
 - `output/holdout_validation.csv`: the out-of-time test
 - `output/k_search.csv`: inertia, silhouette and Davies-Bouldin for each k
 - `figures/*.png`: every chart in this README
+- with `--export-json rfm.json`: every number shown on the [interactive project page](https://portfolio-jk-xi.vercel.app/projects/rfm), including the scaler and cluster centers, so the page's "classify a customer" tool gives the same answer as the model
 
 ## Tests
 
@@ -104,6 +105,7 @@ src/rfm_segmentation/
   data.py       download, load, clean (returns flagged, non-product lines removed)
   rfm.py        RFM table, scaling, k selection, clustering, naming, holdout and stability checks
   plots.py      README figures
+  export.py     JSON export for the portfolio page
   pipeline.py   end-to-end CLI
 tests/          pytest suite (synthetic data)
 figures/        generated charts
