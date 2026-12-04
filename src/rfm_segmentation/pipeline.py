@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from . import data, plots
@@ -25,42 +26,64 @@ def run(
 ) -> dict:
     raw_path = raw_path or data.download(ROOT / "data")
     raw = data.load_raw(raw_path)
-    sales = data.clean(raw)
-    trimmed = data.remove_outliers(sales)
+    lines = data.clean(raw)
+    buys = data.purchases(lines)
 
-    table = rfm_mod.build_rfm(trimmed)
+    table = rfm_mod.build_rfm(lines)
     scaled = rfm_mod.scale(table)
     search = rfm_mod.choose_k(scaled, seed=seed)
     chosen_k = k or search.best_k
     table["Cluster"] = rfm_mod.cluster(scaled, chosen_k, seed=seed)
-    table["Segment"] = rfm_mod.name_segments(table)
+    table["Segment"] = rfm_mod.name_segments(table, scaled)
     prof = rfm_mod.profile(table)
+    ari = rfm_mod.stability(scaled, chosen_k, seed=seed)
+    holdout = rfm_mod.holdout_validation(lines, chosen_k, seed=seed)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     table.to_csv(out_dir / "customer_segments.csv")
     prof.to_csv(out_dir / "segment_profile.csv")
+    holdout.to_csv(out_dir / "holdout_validation.csv")
+    pd.DataFrame(
+        {
+            "k": search.ks,
+            "inertia": search.inertia,
+            "silhouette": search.silhouette,
+            "davies_bouldin": search.davies_bouldin,
+        }
+    ).to_csv(out_dir / "k_search.csv", index=False)
 
     plots.k_selection(search, fig_dir)
     plots.segment_profiles(table, fig_dir)
     plots.segment_share(prof, fig_dir)
     plots.scatter(table, fig_dir)
-    plots.top_countries(sales, fig_dir)
-    plots.monthly_revenue(sales, fig_dir)
+    plots.holdout(holdout, fig_dir)
+    plots.top_countries(buys, fig_dir)
+    plots.monthly_revenue(lines, fig_dir)
 
     summary = {
         "raw_rows": len(raw),
-        "clean_rows": len(sales),
-        "rows_after_outliers": len(trimmed),
+        "product_lines": len(lines),
+        "purchase_lines": len(buys),
+        "return_lines": int(lines["IsReturn"].sum()),
         "customers": len(table),
+        "customers_dropped_net_spend_le_0": int(lines["CustomerID"].nunique() - len(table)),
+        "net_revenue": round(float(table["MonetaryValue"].sum()), 2),
         "k": chosen_k,
         "silhouette": dict(zip(search.ks, [round(s, 3) for s in search.silhouette])),
+        "davies_bouldin": dict(zip(search.ks, [round(s, 3) for s in search.davies_bouldin])),
+        "bootstrap_ari_median": round(float(np.median(ari)), 3),
+        "bootstrap_ari_p5": round(float(np.percentile(ari, 5)), 3),
+        "holdout_cutoff": str(holdout.attrs["cutoff"].date()),
+        "holdout_overall_repeat_rate": round(float(holdout.attrs["overall_repeat_rate"]), 3),
     }
     print("\nPipeline summary")
     for key, val in summary.items():
         print(f"  {key}: {val}")
-    print("\nSegments\n")
-    with pd.option_context("display.width", 160, "display.max_colwidth", 60):
-        print(prof.round(2).to_string())
+    with pd.option_context("display.width", 200, "display.max_colwidth", 50):
+        print("\nSegments\n")
+        print(prof.round(3).to_string())
+        print("\nHoldout validation (segments built before the cutoff, behaviour after it)\n")
+        print(holdout.round(3).to_string())
     return summary
 
 
